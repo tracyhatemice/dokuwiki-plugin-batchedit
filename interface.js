@@ -44,7 +44,15 @@ var batcheditInterface = (function () {
         if (typeof config != 'undefined') {
             config[id] = value;
 
-            Cookies.set('BatchEditConfig', config, { path: '', sameSite: 'Strict' });
+            var cookiePath = (typeof DOKU_COOKIE_PARAM !== 'undefined' && DOKU_COOKIE_PARAM.path)
+                ? DOKU_COOKIE_PARAM.path
+                : '/';
+            Cookies.set('BatchEditConfig', config, {
+                expires: 365,
+                path: cookiePath,
+                sameSite: 'Strict',
+                secure: window.location.protocol === 'https:'
+            });
         }
     }
 

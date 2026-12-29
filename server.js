@@ -14,6 +14,7 @@ var batcheditServer = (function () {
 
         data.append('call', 'batchedit');
         data.append('session', jQuery('input[name=session]').val());
+        data.append('sectok', jQuery('input[name=sectok]').val() || '');
         data.append('command', request);
 
         transaction = request;

@@ -7,7 +7,7 @@
  * @author     Mykola Ostrovskyy <dwpforge@gmail.com>
  */
 
-class BatcheditMessage implements Serializable {
+class BatcheditMessage {
     const ERROR = 1;
     const WARNING = 2;
 
@@ -52,15 +52,15 @@ class BatcheditMessage implements Serializable {
     /**
      *
      */
-    public function serialize() {
-        return serialize(array($this->type, $this->data));
+    public function __serialize(): array {
+        return array($this->type, $this->data);
     }
 
     /**
      *
      */
-    public function unserialize($data) {
-        list($this->type, $this->data) = unserialize($data);
+    public function __unserialize(array $data): void {
+        list($this->type, $this->data) = $data;
     }
 }
 
@@ -89,6 +89,7 @@ class BatcheditWarningMessage extends BatcheditMessage {
 class BatcheditInterface {
 
     private $plugin;
+    private $config;
     private $indent;
     private $svgCache;
 
@@ -97,6 +98,7 @@ class BatcheditInterface {
      */
     public function __construct($plugin) {
         $this->plugin = $plugin;
+        $this->config = null;
         $this->indent = 0;
         $this->svgCache = array();
     }
@@ -105,6 +107,7 @@ class BatcheditInterface {
      *
      */
     public function configure($config) {
+        $this->config = $config;
         foreach ($config->getConfig() as $id => $value) {
             if (!empty($value) || $value === 0) {
                 $_REQUEST[$id] = $value;
@@ -125,7 +128,8 @@ class BatcheditInterface {
         $this->printJavascriptLang();
 
         print('<form method="post">');
-        print('<input type="hidden" name="session" value="' . $sessionId . '" />');
+        formSecurityToken();
+        print('<input type="hidden" name="session" value="' . hsc((string)$sessionId) . '" />');
     }
 
     /**
@@ -148,8 +152,12 @@ class BatcheditInterface {
         print('<div id="be-messages">');
 
         foreach ($messages as $message) {
-            print('<div class="' . $message->getClass() . '">');
-            print($this->getLang($message->getFormatId(), call_user_func_array(array($this, 'getLang'), $message->data)));
+            $args = $message->data;
+            for ($i = 1, $len = count($args); $i < $len; $i++) {
+                $args[$i] = hsc((string)$args[$i]);
+            }
+            print('<div class="' . hsc($message->getClass()) . '">');
+            print($this->getLang($message->getFormatId(), call_user_func_array(array($this, 'getLang'), $args)));
             print('</div>');
         }
 
@@ -576,8 +584,9 @@ class BatcheditInterface {
             $style[] = 'display: none;';
         }
 
-        if (isset($_REQUEST[$name . 'height'])) {
-            $style[] = 'height: ' . $_REQUEST[$name . 'height'] . 'px;';
+        $height = $this->config !== null ? (int)$this->config->getConf($name . 'height') : 0;
+        if ($height > 0 && $height <= 2000) {
+            $style[] = 'height: ' . $height . 'px;';
         }
 
         if (!empty($style)) {

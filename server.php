@@ -25,10 +25,15 @@ class BatcheditServer {
      *
      */
     public function handle() {
+        global $INPUT;
+
         try {
             $this->verifyAdminRights();
+            if ($INPUT->server->str('REQUEST_METHOD') !== 'POST') {
+                throw new Exception('Invalid request method');
+            }
 
-            switch ($_REQUEST['command']) {
+            switch ($INPUT->post->str('command')) {
                 case 'cancel':
                     $this->handleCancel();
                     break;
@@ -47,9 +52,7 @@ class BatcheditServer {
      *
      */
     private function verifyAdminRights() {
-        global $conf;
-
-        if (auth_quickaclcheck($conf['start']) < AUTH_ADMIN) {
+        if (!auth_isadmin()) {
             throw new Exception('Access denied');
         }
     }
@@ -58,27 +61,38 @@ class BatcheditServer {
      *
      */
     private function verifySession() {
-        if (!isset($_REQUEST['session']) || preg_match('/^[0-9a-f]+$/', $_REQUEST['session']) != 1) {
+        global $INPUT;
+
+        $session = $INPUT->post->str('session');
+        if (preg_match('/^[0-9a-f]{32}$/', $session) !== 1) {
             throw new Exception('Invalid session identifier');
         }
+
+        return $session;
     }
 
     /**
      *
      */
     private function handleCancel() {
-        $this->verifySession();
+        global $INPUT;
 
-        BatcheditEngine::cancelOperation($_REQUEST['session']);
+        if (!checkSecurityToken($INPUT->post->str('sectok'))) {
+            throw new Exception('Invalid security token');
+        }
+
+        $session = $this->verifySession();
+
+        BatcheditEngine::cancelOperation($session);
     }
 
     /**
      *
      */
     private function handleProgress() {
-        $this->verifySession();
+        $session = $this->verifySession();
 
-        $progress = new BatcheditProgress($_REQUEST['session']);
+        $progress = new BatcheditProgress($session);
 
         list($operation, $progress) = $progress->get();
 

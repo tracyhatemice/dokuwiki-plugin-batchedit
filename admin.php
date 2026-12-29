@@ -77,6 +77,16 @@ class admin_plugin_batchedit extends DokuWiki_Admin_Plugin {
      *
      */
     private function handleRequest() {
+        global $INPUT;
+
+        // Validate POST CSRF token before parsing POST parameters or mutating $this->config
+        if ($INPUT->server->str('REQUEST_METHOD') === 'POST' && $INPUT->post->has('cmd')) {
+            if (!checkSecurityToken($INPUT->post->str('sectok'))) {
+                $this->command = BatcheditRequest::COMMAND_WELCOME;
+                throw new BatcheditException('err_invreq');
+            }
+        }
+
         $request = new BatcheditRequest($this->config);
 
         $this->command = $request->getCommand();

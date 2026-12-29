@@ -36,6 +36,8 @@ class BatcheditRequest {
      *
      */
     public function __construct($config) {
+        global $INPUT;
+
         $this->command = $this->parseCommand();
 
         if ($this->command == self::COMMAND_WELCOME) {
@@ -49,7 +51,7 @@ class BatcheditRequest {
         $this->regexp = $this->parseRegexp($config);
         $this->replacement = $this->parseReplacement();
         $this->summary = $this->parseSummary();
-        $this->minorEdit = isset($_REQUEST['minor']);
+        $this->minorEdit = $INPUT->post->has('minor');
 
         if ($this->command == self::COMMAND_APPLY || $config->getConf('keepmarks')) {
             $this->appliedMatches = $this->parseAppliedMatches();
@@ -116,15 +118,18 @@ class BatcheditRequest {
      *
      */
     private function parseCommand() {
-        if (!isset($_REQUEST['cmd'])) {
+        global $INPUT;
+
+        if ($INPUT->server->str('REQUEST_METHOD') !== 'POST' || !$INPUT->post->has('cmd')) {
             return self::COMMAND_WELCOME;
         }
 
-        if (!is_array($_REQUEST['cmd'])) {
+        $cmd = $INPUT->post->arr('cmd');
+        if ($cmd === array()) {
             throw new BatcheditException('err_invreq');
         }
 
-        $command = key($_REQUEST['cmd']);
+        $command = key($cmd);
 
         if (($command != 'preview') && ($command != 'apply')) {
             throw new BatcheditException('err_invreq');
@@ -137,25 +142,27 @@ class BatcheditRequest {
      *
      */
     private function parseOptions() {
-        if (!isset($_REQUEST['searchmode'])) {
+        global $INPUT;
+
+        if (!$INPUT->post->has('searchmode')) {
             throw new BatcheditException('err_invreq');
         }
 
         $options = array();
 
-        $options['searchmode'] = $_REQUEST['searchmode'];
-        $options['matchcase'] = isset($_REQUEST['matchcase']);
-        $options['multiline'] = isset($_REQUEST['multiline']);
-        $options['advregexp'] = isset($_REQUEST['advregexp']);
-        $options['matchctx'] = isset($_REQUEST['matchctx']);
-        $options['ctxchars'] = isset($_REQUEST['ctxchars']) ? $_REQUEST['ctxchars'] : '';
-        $options['ctxlines'] = isset($_REQUEST['ctxlines']) ? $_REQUEST['ctxlines'] : '';
-        $options['searchlimit'] = isset($_REQUEST['searchlimit']);
-        $options['searchmax'] = isset($_REQUEST['searchmax']) ? $_REQUEST['searchmax'] : '';
-        $options['keepmarks'] = isset($_REQUEST['keepmarks']);
-        $options['markpolicy'] = isset($_REQUEST['markpolicy']) ? $_REQUEST['markpolicy'] : '';
-        $options['tplpatterns'] = isset($_REQUEST['tplpatterns']);
-        $options['checksummary'] = isset($_REQUEST['checksummary']);
+        $options['searchmode'] = $INPUT->post->str('searchmode');
+        $options['matchcase'] = $INPUT->post->has('matchcase');
+        $options['multiline'] = $INPUT->post->has('multiline');
+        $options['advregexp'] = $INPUT->post->has('advregexp');
+        $options['matchctx'] = $INPUT->post->has('matchctx');
+        $options['ctxchars'] = $INPUT->post->str('ctxchars');
+        $options['ctxlines'] = $INPUT->post->str('ctxlines');
+        $options['searchlimit'] = $INPUT->post->has('searchlimit');
+        $options['searchmax'] = $INPUT->post->str('searchmax');
+        $options['keepmarks'] = $INPUT->post->has('keepmarks');
+        $options['markpolicy'] = $INPUT->post->str('markpolicy');
+        $options['tplpatterns'] = $INPUT->post->has('tplpatterns');
+        $options['checksummary'] = $INPUT->post->has('checksummary');
 
         return $options;
     }
@@ -164,22 +171,27 @@ class BatcheditRequest {
      *
      */
     private function parseSessionId() {
-        if (!isset($_REQUEST['session'])) {
+        global $INPUT;
+
+        $session = $INPUT->post->str('session');
+        if (!BatcheditSessionCache::isValidSessionId($session)) {
             return '';
         }
 
-        return $_REQUEST['session'];
+        return $session;
     }
 
     /**
      *
      */
     private function parseNamespace() {
-        if (!isset($_REQUEST['namespace'])) {
+        global $INPUT;
+
+        if (!$INPUT->post->has('namespace')) {
             throw new BatcheditException('err_invreq');
         }
 
-        $namespace = trim($_REQUEST['namespace']);
+        $namespace = trim($INPUT->post->str('namespace'));
 
         if ($namespace != '') {
             global $ID;
@@ -207,11 +219,13 @@ class BatcheditRequest {
      *
      */
     private function parseRegexp($config) {
-        if (!isset($_REQUEST['search'])) {
+        global $INPUT;
+
+        if (!$INPUT->post->has('search')) {
             throw new BatcheditException('err_invreq');
         }
 
-        $regexp = trim($_REQUEST['search']);
+        $regexp = trim($INPUT->post->str('search'));
 
         if ($regexp == '') {
             throw new BatcheditException('err_nosearch');
@@ -224,11 +238,11 @@ class BatcheditRequest {
                 }
             }
             else {
-                $regexp = "\033" . $regexp . "\033um";
+                $regexp = "\033" . str_replace("\033", '\\' . "\033", $regexp) . "\033um";
             }
         }
         else {
-            $regexp = "\033" . preg_quote($regexp) . "\033";
+            $regexp = "\033" . preg_quote($regexp, "\033") . "\033";
         }
 
         $regexp = str_replace("\r\n", "\n", $regexp);
@@ -244,11 +258,13 @@ class BatcheditRequest {
      *
      */
     private function parseReplacement() {
-        if (!isset($_REQUEST['replace'])) {
+        global $INPUT;
+
+        if (!$INPUT->post->has('replace')) {
             throw new BatcheditException('err_invreq');
         }
 
-        $replace = str_replace("\r\n", "\n", $_REQUEST['replace']);
+        $replace = str_replace("\r\n", "\n", $INPUT->post->str('replace'));
 
         $unescape = function($matches) {
             static $unescaped = array('n' => "\n", 'r' => "\r", 't' => "\t");
@@ -268,22 +284,26 @@ class BatcheditRequest {
      *
      */
     private function parseSummary() {
-        if (!isset($_REQUEST['summary'])) {
+        global $INPUT;
+
+        if (!$INPUT->post->has('summary')) {
             throw new BatcheditException('err_invreq');
         }
 
-        return $_REQUEST['summary'];
+        return $INPUT->post->str('summary');
     }
 
     /**
      *
      */
     private function parseAppliedMatches() {
-        if (!isset($_REQUEST['apply'])) {
+        global $INPUT;
+
+        if (!$INPUT->post->has('apply')) {
             return array();
         }
 
-        $matchIds = json_decode($_REQUEST['apply']);
+        $matchIds = json_decode($INPUT->post->str('apply'));
 
         if (!is_array($matchIds)) {
             throw new BatcheditException('err_invreq');

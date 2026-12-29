@@ -103,26 +103,26 @@ class BatcheditConfig {
         $this->loadBoolean($options, 'multiline');
         $this->loadBoolean($options, 'advregexp');
         $this->loadBoolean($options, 'matchctx');
-        $this->loadInteger($options, 'ctxchars');
-        $this->loadInteger($options, 'ctxlines');
+        $this->loadInteger($options, 'ctxchars', 500);
+        $this->loadInteger($options, 'ctxlines', 50);
 
         if ($this->getConf('ctxchars') == 0) {
             $this->config['matchctx'] = FALSE;
         }
 
         $this->loadBoolean($options, 'searchlimit');
-        $this->loadInteger($options, 'searchmax');
+        $this->loadInteger($options, 'searchmax', 10000);
 
         if ($this->getConf('searchmax') == 0) {
             $this->config['searchlimit'] = FALSE;
         }
 
         $this->loadBoolean($options, 'keepmarks');
-        $this->loadInteger($options, 'markpolicy');
+        $this->loadInteger($options, 'markpolicy', 4);
         $this->loadBoolean($options, 'tplpatterns');
         $this->loadBoolean($options, 'checksummary');
-        $this->loadInteger($options, 'searchheight');
-        $this->loadInteger($options, 'replaceheight');
+        $this->loadInteger($options, 'searchheight', 2000);
+        $this->loadInteger($options, 'replaceheight', 2000);
     }
 
     /**
@@ -137,9 +137,13 @@ class BatcheditConfig {
     /**
      *
      */
-    private function loadInteger($options, $id) {
+    private function loadInteger($options, $id, $max = null) {
         if (array_key_exists($id, $options) && $options[$id] !== '') {
-            $this->config[$id] = max(intval($options[$id]), 0);
+            $val = max(intval($options[$id]), 0);
+            if ($max !== null) {
+                $val = min($val, $max);
+            }
+            $this->config[$id] = $val;
         }
     }
 }

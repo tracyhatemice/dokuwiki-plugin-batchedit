@@ -49,23 +49,39 @@ class action_plugin_batchedit extends DokuWiki_Action_Plugin {
      *
      */
     public function onBeforeHeadersSend($event, $param) {
+        global $conf;
+
+        if (!auth_isadmin()) {
+            return;
+        }
+
         $admin = admin_plugin_batchedit::getInstance();
 
         if ($admin == NULL) {
             return;
         }
 
-        // FIXME: Before PHP 7.3 there is no official way to set SameSite attribiute with setcookie().
-        // Use header() function instead until PHP 7.2 is still supported.
-        // setcookie(BatcheditConfig::COOKIE, $admin->getConfig()->serialize(), time() + self::YEAR_IN_SECONDS);
-        header('Set-Cookie: ' . BatcheditConfig::COOKIE . '=' . urlencode($admin->getConfig()->serialize()) .
-                '; SameSite=Strict; Max-Age=' . self::YEAR_IN_SECONDS);
+        $cookieDir = empty($conf['cookiedir']) ? DOKU_REL : $conf['cookiedir'];
+        setcookie(
+            BatcheditConfig::COOKIE,
+            $admin->getConfig()->serialize(),
+            array(
+                'expires' => time() + self::YEAR_IN_SECONDS,
+                'path' => $cookieDir,
+                'secure' => !empty($conf['securecookie']) && \dokuwiki\Ip::isSsl(),
+                'samesite' => 'Strict',
+            )
+        );
     }
 
     /**
      *
      */
     public function onBeforeMetaheaderOutput($event, $param) {
+        if (!auth_isadmin()) {
+            return;
+        }
+
         $this->addTemplateHeaderInclude($event, 'interface.css');
         $this->addTemplateHeaderInclude($event, 'server.js');
         $this->addTemplateHeaderInclude($event, 'interface.js');
@@ -76,15 +92,18 @@ class action_plugin_batchedit extends DokuWiki_Action_Plugin {
      *
      */
     private function isBatchEditAjax() {
-        return !empty($_REQUEST['call']) && $_REQUEST['call'] == 'batchedit';
+        global $INPUT;
+
+        return $INPUT->str('call') === 'batchedit';
     }
 
     /**
      *
      */
     private function isBatchEdit() {
-        return !empty($_REQUEST['do']) && $_REQUEST['do'] == 'admin' &&
-                !empty($_REQUEST['page']) && $_REQUEST['page'] == 'batchedit';
+        global $INPUT;
+
+        return $INPUT->str('do') === 'admin' && $INPUT->str('page') === 'batchedit';
     }
 
     /**

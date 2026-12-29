@@ -46,7 +46,7 @@ class BatcheditPageApplyException extends BatcheditException {
      * Accepts message and page ids followed by optional arguments.
      */
     public function __construct($messageId, $pageId) {
-        call_user_func_array('parent::__construct', func_get_args());
+        parent::__construct(...func_get_args());
     }
 }
 
@@ -80,7 +80,7 @@ class BatcheditMatchApplyException extends BatcheditPageApplyException {
     }
 }
 
-class BatcheditMatch implements Serializable {
+class BatcheditMatch {
 
     private $pageOffset;
     private $originalText;
@@ -96,7 +96,11 @@ class BatcheditMatch implements Serializable {
     public function __construct($pageText, $pageOffset, $text, $regexp, $replacement, $contextChars, $contextLines) {
         $this->pageOffset = $pageOffset;
         $this->originalText = $text;
-        $this->replacedText = preg_replace($regexp, $replacement, $text);
+        $replaced = @preg_replace($regexp, $replacement, $text);
+        if ($replaced === null) {
+            throw new BatcheditException('err_pregfailed');
+        }
+        $this->replacedText = $replaced;
         $this->contextBefore = $this->cropContextBefore($pageText, $pageOffset, $contextChars, $contextLines);
         $this->contextAfter = $this->cropContextAfter($pageText, $pageOffset + strlen($text), $contextChars, $contextLines);
         $this->marked = FALSE;
@@ -159,7 +163,7 @@ class BatcheditMatch implements Serializable {
         $pageOffset = $this->pageOffset + $offsetDelta;
         $currentText = substr($pageText, $pageOffset, strlen($this->originalText));
 
-        if ($currentText != $this->originalText) {
+        if ($currentText !== $this->originalText) {
             throw new BatcheditMatchApplyException('#' . $this->pageOffset);
         }
 
@@ -188,17 +192,17 @@ class BatcheditMatch implements Serializable {
     /**
      *
      */
-    public function serialize() {
-        return serialize(array($this->pageOffset, $this->originalText, $this->replacedText,
-                $this->contextBefore, $this->contextAfter, $this->marked, $this->applied));
+    public function __serialize(): array {
+        return array($this->pageOffset, $this->originalText, $this->replacedText,
+                $this->contextBefore, $this->contextAfter, $this->marked, $this->applied);
     }
 
     /**
      *
      */
-    public function unserialize($data) {
+    public function __unserialize(array $data): void {
         list($this->pageOffset, $this->originalText, $this->replacedText,
-                $this->contextBefore, $this->contextAfter, $this->marked, $this->applied) = unserialize($data);
+                $this->contextBefore, $this->contextAfter, $this->marked, $this->applied) = $data;
     }
 
     /**
@@ -209,7 +213,10 @@ class BatcheditMatch implements Serializable {
             return '';
         }
 
-        $context = \dokuwiki\Utf8\PhpString::substr(substr($pageText, 0, $pageOffset), -$contextChars);
+        $start = \dokuwiki\Utf8\Clean::correctIdx($pageText, max(0, $pageOffset - $contextChars * 4), true);
+        $slice = substr($pageText, $start, $pageOffset - $start);
+
+        $context = \dokuwiki\Utf8\PhpString::substr($slice, -$contextChars);
         $count = preg_match_all('/\n/', $context, $match, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 
         if ($count > $contextLines) {
@@ -227,7 +234,9 @@ class BatcheditMatch implements Serializable {
             return '';
         }
 
-        $context = \dokuwiki\Utf8\PhpString::substr(substr($pageText, $pageOffset), 0, $contextChars);
+        $end = \dokuwiki\Utf8\Clean::correctIdx($pageText, min(strlen($pageText), $pageOffset + $contextChars * 4), false);
+        $slice = substr($pageText, $pageOffset, $end - $pageOffset);
+        $context = \dokuwiki\Utf8\PhpString::substr($slice, 0, $contextChars);
         $count = preg_match_all('/\n/', $context, $match, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 
         if ($count > $contextLines) {
@@ -238,7 +247,7 @@ class BatcheditMatch implements Serializable {
     }
 }
 
-class BatcheditPage implements Serializable {
+class BatcheditPage {
 
     private $id;
     private $matches;
@@ -363,8 +372,10 @@ class BatcheditPage implements Serializable {
      *
      */
     public function applyMatches($summary, $minorEdit) {
+        $locked = false;
         try {
             $this->lock();
+            $locked = true;
 
             $text = rawWiki($this->id);
             $originalLength = strlen($text);
@@ -378,7 +389,6 @@ class BatcheditPage implements Serializable {
             }
 
             saveWikiText($this->id, $text, $summary, $minorEdit);
-            unlock($this->id);
         }
         catch (Exception $error) {
             $this->rollbackMatches();
@@ -389,6 +399,11 @@ class BatcheditPage implements Serializable {
 
             throw $error;
         }
+        finally {
+            if ($locked) {
+                unlock($this->id);
+            }
+        }
 
         return $count;
     }
@@ -396,15 +411,15 @@ class BatcheditPage implements Serializable {
     /**
      *
      */
-    public function serialize() {
-        return serialize(array($this->id, $this->matches));
+    public function __serialize(): array {
+        return array($this->id, $this->matches);
     }
 
     /**
      *
      */
-    public function unserialize($data) {
-        list($this->id, $this->matches) = unserialize($data);
+    public function __unserialize(array $data): void {
+        list($this->id, $this->matches) = $data;
     }
 
     /**
@@ -447,13 +462,41 @@ class BatcheditSessionCache {
 
     private $expirationTime;
 
+    private const ALLOWED_CLASSES = array(
+        BatcheditPage::class,
+        BatcheditMatch::class,
+        BatcheditErrorMessage::class,
+        BatcheditWarningMessage::class,
+    );
+
+    /**
+     *
+     */
+    public static function isValidSessionId(string $id): bool {
+        return preg_match('/^[0-9a-f]{32}$/', $id) === 1;
+    }
+
+    /**
+     *
+     */
+    private static function getCacheDir(): string {
+        global $conf;
+
+        return $conf['cachedir'] . '/batchedit';
+    }
+
     /**
      *
      */
     public static function getFileName($name, $ext = '') {
-        global $conf;
+        if (!is_string($name) || !self::isValidSessionId($name)) {
+            throw new BatcheditException('err_invreq');
+        }
+        if ($ext !== '' && (!is_string($ext) || preg_match('/^[a-z0-9]+$/', $ext) !== 1)) {
+            throw new BatcheditException('err_invreq');
+        }
 
-        return $conf['cachedir'] . '/batchedit/' . $name . (!empty($ext) ? '.' . $ext : '');
+        return self::getCacheDir() . '/' . $name . ($ext !== '' ? '.' . $ext : '');
     }
 
     /**
@@ -462,7 +505,7 @@ class BatcheditSessionCache {
     public function __construct($expirationTime) {
         $this->expirationTime = $expirationTime;
 
-        io_mkdir_p(dirname(self::getFileName('dummy')));
+        io_mkdir_p(self::getCacheDir());
     }
 
     /**
@@ -476,14 +519,31 @@ class BatcheditSessionCache {
      *
      */
     public function save($id, $name, $data) {
-        file_put_contents(self::getFileName($id, $name), serialize($data));
+        $target = self::getFileName($id, $name);
+        $tmp = $target . '.' . bin2hex(random_bytes(8)) . '.tmp';
+        if (io_saveFile($tmp, serialize($data))) {
+            if (!io_rename($tmp, $target)) {
+                @unlink($tmp);
+            }
+        } else {
+            @unlink($tmp);
+        }
     }
 
     /**
      *
      */
     public function load($id, $name) {
-        return @unserialize(file_get_contents(self::getFileName($id, $name)));
+        $file = self::getFileName($id, $name);
+        if (!is_file($file)) {
+            return false;
+        }
+        $raw = io_readFile($file, false);
+        if ($raw === '') {
+            return false;
+        }
+
+        return @unserialize($raw, array('allowed_classes' => self::ALLOWED_CLASSES));
     }
 
     /**
@@ -528,7 +588,7 @@ class BatcheditSessionCache {
      *
      */
     private function prune() {
-        $marker = self::getFileName('_prune');
+        $marker = self::getCacheDir() . '/_prune';
         $lastPrune = @filemtime($marker);
         $now = time();
 
@@ -536,12 +596,15 @@ class BatcheditSessionCache {
             return;
         }
 
-        $directory = new GlobIterator(self::getFileName('*.*'));
+        $directory = new GlobIterator(self::getCacheDir() . '/*.*');
         $expired = array();
 
         foreach ($directory as $fileInfo) {
             if ($fileInfo->getMTime() + $this->expirationTime < $now) {
-                $expired[pathinfo($fileInfo->getFilename(), PATHINFO_FILENAME)] = TRUE;
+                $stem = pathinfo($fileInfo->getFilename(), PATHINFO_FILENAME);
+                if (self::isValidSessionId($stem)) {
+                    $expired[$stem] = TRUE;
+                }
             }
         }
 
@@ -585,6 +648,11 @@ class BatcheditSession {
      *
      */
     public function setId($id) {
+        if (!is_string($id) || !BatcheditSessionCache::isValidSessionId($id)) {
+            $this->id = $this->generateId();
+            return;
+        }
+
         $this->id = $id;
 
         @unlink(BatcheditSessionCache::getFileName($id, 'cancel'));
@@ -736,11 +804,7 @@ class BatcheditSession {
      *
      */
     private function generateId() {
-        global $USERINFO;
-
-        $time = gettimeofday();
-
-        return md5($time['sec'] . $time['usec'] . $USERINFO['name'] . $USERINFO['mail']);
+        return bin2hex(random_bytes(16));
     }
 
     /**
@@ -751,8 +815,8 @@ class BatcheditSession {
 
         $properties = array();
 
-        $properties['username'] = $USERINFO['name'];
-        $properties['usermail'] = $USERINFO['mail'];
+        $properties['username'] = $USERINFO['name'] ?? '';
+        $properties['usermail'] = $USERINFO['mail'] ?? '';
         $properties['namespace'] = $request->getNamespace();
         $properties['regexp'] = $request->getRegexp();
         $properties['replacement'] = $request->getReplacement();
@@ -832,8 +896,8 @@ class BatcheditMarkPolicyVerifyBoth extends BatcheditMarkPolicy {
      *
      */
     protected function compareMatches($match, $cache) {
-        return $match->getOriginalText() == $cache->getOriginalText() &&
-                $match->getReplacedText() == $cache->getReplacedText();
+        return $match->getOriginalText() === $cache->getOriginalText() &&
+                $match->getReplacedText() === $cache->getReplacedText();
     }
 }
 
@@ -843,7 +907,7 @@ class BatcheditMarkPolicyVerifyMatched extends BatcheditMarkPolicyVerifyBoth {
      *
      */
     protected function compareMatches($match, $cache) {
-        return $match->getOriginalText() == $cache->getOriginalText();
+        return $match->getOriginalText() === $cache->getOriginalText();
     }
 }
 
@@ -1073,7 +1137,10 @@ class BatcheditEngine {
         }
 
         foreach ($request as $matchId) {
-            list($pageId, $offset) = explode('#', $matchId);
+            if (!is_string($matchId) || strpos($matchId, '#') === false) {
+                continue;
+            }
+            list($pageId, $offset) = explode('#', $matchId, 2);
 
             $policy->markMatch($pageId, $offset);
         }
@@ -1146,6 +1213,9 @@ class BatcheditEngine {
                 if ($ns == ':') {
                     $ns = "[^:]+$";
                 }
+                else {
+                    $ns = preg_quote($ns, "\033");
+                }
 
                 if ($negative) {
                     $negativeFilter[] = $ns;
@@ -1167,11 +1237,11 @@ class BatcheditEngine {
                 $matched = true;
 
                 if (!empty($positiveFilter)) {
-                    $matched = preg_match($positiveFilter, $pageId) == 1;
+                    $matched = preg_match($positiveFilter, $pageId) === 1;
                 }
 
                 if ($matched && !empty($negativeFilter)) {
-                    $matched = preg_match($negativeFilter, $pageId) == 0;
+                    $matched = preg_match($negativeFilter, $pageId) === 0;
                 }
 
                 return $matched;
@@ -1189,7 +1259,10 @@ class BatcheditEngine {
      *
      */
     private function getTimeLimit() {
-        $timeLimit = ini_get('max_execution_time');
+        $timeLimit = (int)ini_get('max_execution_time');
+        if ($timeLimit <= 0) {
+            return 0;
+        }
         $timeLimit -= ceil(min($timeLimit * self::NON_ENGINE_TIME_RATIO, self::NON_ENGINE_TIME_MAX));
 
         return $timeLimit;
@@ -1199,6 +1272,9 @@ class BatcheditEngine {
      *
      */
     private function isOperationTimedOut() {
+        if ($this->timeLimit <= 0) {
+            return false;
+        }
         // On different systems max_execution_time can be used in diffenent ways: it can track
         // either real time or only user time excluding all system calls. Here we enforce real
         // time limit, which could be more strict then what PHP would do, but is easier to
