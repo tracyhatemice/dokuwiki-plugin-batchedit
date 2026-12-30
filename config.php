@@ -7,33 +7,34 @@
  * @author     Mykola Ostrovskyy <dwpforge@gmail.com>
  */
 
-class BatcheditConfig {
-
+class BatcheditConfig
+{
     const COOKIE = 'BatchEditConfig';
 
     private $config;
 
-    private static $defaults = array(
+    private static $defaults = [
         'searchmode' => 'text',
-        'matchcase' => FALSE,
-        'multiline' => FALSE,
-        'advregexp' => FALSE,
-        'matchctx' => TRUE,
+        'matchcase' => false,
+        'multiline' => false,
+        'advregexp' => false,
+        'matchctx' => true,
         'ctxchars' => 50,
         'ctxlines' => 3,
-        'searchlimit' => TRUE,
+        'searchlimit' => true,
         'searchmax' => 100,
-        'keepmarks' => FALSE,
+        'keepmarks' => false,
         'markpolicy' => 1,
-        'tplpatterns' => FALSE,
-        'checksummary' => TRUE
-    );
+        'tplpatterns' => false,
+        'checksummary' => true
+    ];
 
     /**
      *
      */
-    public function __construct() {
-        $this->config = array();
+    public function __construct()
+    {
+        $this->config = [];
 
         $this->loadCookie();
     }
@@ -41,21 +42,24 @@ class BatcheditConfig {
     /**
      *
      */
-    public function update($options) {
+    public function update($options)
+    {
         $this->load($options);
     }
 
     /**
      *
      */
-    public function getConfig() {
+    public function getConfig()
+    {
         return array_merge(self::$defaults, $this->config);
     }
 
     /**
      *
      */
-    public function getConf($id) {
+    public function getConf($id)
+    {
         if (array_key_exists($id, $this->config)) {
             return $this->config[$id];
         }
@@ -70,19 +74,21 @@ class BatcheditConfig {
     /**
      *
      */
-    public function serialize() {
+    public function serialize()
+    {
         return json_encode($this->config);
     }
 
     /**
      *
      */
-    private function loadCookie() {
+    private function loadCookie()
+    {
         if (!array_key_exists(self::COOKIE, $_COOKIE)) {
             return;
         }
 
-        $cookie = json_decode($_COOKIE[self::COOKIE], TRUE);
+        $cookie = json_decode($_COOKIE[self::COOKIE], true);
 
         if (!is_array($cookie)) {
             return;
@@ -94,7 +100,8 @@ class BatcheditConfig {
     /**
      * Sanitize user-provided data
      */
-    private function load($options) {
+    private function load($options)
+    {
         if (array_key_exists('searchmode', $options)) {
             $this->config['searchmode'] = $options['searchmode'] == 'regexp' ? 'regexp' : 'text';
         }
@@ -107,14 +114,14 @@ class BatcheditConfig {
         $this->loadInteger($options, 'ctxlines', 50);
 
         if ($this->getConf('ctxchars') == 0) {
-            $this->config['matchctx'] = FALSE;
+            $this->config['matchctx'] = false;
         }
 
         $this->loadBoolean($options, 'searchlimit');
         $this->loadInteger($options, 'searchmax', 10000);
 
         if ($this->getConf('searchmax') == 0) {
-            $this->config['searchlimit'] = FALSE;
+            $this->config['searchlimit'] = false;
         }
 
         $this->loadBoolean($options, 'keepmarks');
@@ -128,16 +135,18 @@ class BatcheditConfig {
     /**
      *
      */
-    private function loadBoolean($options, $id) {
+    private function loadBoolean($options, $id)
+    {
         if (array_key_exists($id, $options)) {
-            $this->config[$id] = $options[$id] == TRUE;
+            $this->config[$id] = $options[$id] == true;
         }
     }
 
     /**
      *
      */
-    private function loadInteger($options, $id, $max = null) {
+    private function loadInteger($options, $id, $max = null)
+    {
         if (array_key_exists($id, $options) && $options[$id] !== '') {
             $val = max(intval($options[$id]), 0);
             if ($max !== null) {

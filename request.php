@@ -1,5 +1,7 @@
 <?php
 
+use dokuwiki\File\Resolver;
+
 /**
  * Plugin BatchEdit: User request
  *
@@ -14,11 +16,12 @@ require_once(DOKU_PLUGIN . 'batchedit/engine.php');
  * two concrete implementations (PageResolver, MediaResolver). This child class
  * is used to access basic namespace resolution from the abstract base.
  */
-class BatcheditNamespaceResolver extends \dokuwiki\File\Resolver {
+class BatcheditNamespaceResolver extends Resolver
+{
 }
 
-class BatcheditRequest {
-
+class BatcheditRequest
+{
     const COMMAND_WELCOME = 'welcome';
     const COMMAND_PREVIEW = 'preview';
     const COMMAND_APPLY = 'apply';
@@ -35,7 +38,8 @@ class BatcheditRequest {
     /**
      *
      */
-    public function __construct($config) {
+    public function __construct($config)
+    {
         global $INPUT;
 
         $this->command = $this->parseCommand();
@@ -61,63 +65,72 @@ class BatcheditRequest {
     /**
      *
      */
-    public function getCommand() {
+    public function getCommand()
+    {
         return $this->command;
     }
 
     /**
      *
      */
-    public function getSessionId() {
+    public function getSessionId()
+    {
         return $this->sessionId;
     }
 
     /**
      *
      */
-    public function getNamespace() {
+    public function getNamespace()
+    {
         return $this->namespace;
     }
 
     /**
      *
      */
-    public function getRegexp() {
+    public function getRegexp()
+    {
         return $this->regexp;
     }
 
     /**
      *
      */
-    public function getReplacement() {
+    public function getReplacement()
+    {
         return $this->replacement;
     }
 
     /**
      *
      */
-    public function getSummary() {
+    public function getSummary()
+    {
         return $this->summary;
     }
 
     /**
      *
      */
-    public function getMinorEdit() {
+    public function getMinorEdit()
+    {
         return $this->minorEdit;
     }
 
     /**
      *
      */
-    public function getAppliedMatches() {
+    public function getAppliedMatches()
+    {
         return $this->appliedMatches;
     }
 
     /**
      *
      */
-    private function parseCommand() {
+    private function parseCommand()
+    {
         global $INPUT;
 
         if ($INPUT->server->str('REQUEST_METHOD') !== 'POST' || !$INPUT->post->has('cmd')) {
@@ -125,7 +138,7 @@ class BatcheditRequest {
         }
 
         $cmd = $INPUT->post->arr('cmd');
-        if ($cmd === array()) {
+        if ($cmd === []) {
             throw new BatcheditException('err_invreq');
         }
 
@@ -141,14 +154,15 @@ class BatcheditRequest {
     /**
      *
      */
-    private function parseOptions() {
+    private function parseOptions()
+    {
         global $INPUT;
 
         if (!$INPUT->post->has('searchmode')) {
             throw new BatcheditException('err_invreq');
         }
 
-        $options = array();
+        $options = [];
 
         $options['searchmode'] = $INPUT->post->str('searchmode');
         $options['matchcase'] = $INPUT->post->has('matchcase');
@@ -170,7 +184,8 @@ class BatcheditRequest {
     /**
      *
      */
-    private function parseSessionId() {
+    private function parseSessionId()
+    {
         global $INPUT;
 
         $session = $INPUT->post->str('session');
@@ -184,7 +199,8 @@ class BatcheditRequest {
     /**
      *
      */
-    private function parseNamespace() {
+    private function parseNamespace()
+    {
         global $INPUT;
 
         if (!$INPUT->post->has('namespace')) {
@@ -196,15 +212,14 @@ class BatcheditRequest {
         if ($namespace != '') {
             global $ID;
             $resolver = new BatcheditNamespaceResolver($ID);
-            $resolved = array();
+            $resolved = [];
 
             foreach (explode(',', $namespace) as $ns) {
                 $ns = trim($ns) . ':';
 
                 if ($ns[0] == '-') {
                     $resolved[] = '-' . $resolver->resolveId(substr($ns, 1));
-                }
-                else {
+                } else {
                     $resolved[] = $resolver->resolveId($ns);
                 }
             }
@@ -218,7 +233,8 @@ class BatcheditRequest {
     /**
      *
      */
-    private function parseRegexp($config) {
+    private function parseRegexp($config)
+    {
         global $INPUT;
 
         if (!$INPUT->post->has('search')) {
@@ -236,12 +252,10 @@ class BatcheditRequest {
                 if (preg_match('/^([^\w\\\\]|_).+?\1[imsxADSUXJu]*$/s', $regexp) != 1) {
                     throw new BatcheditException('err_invregexp');
                 }
-            }
-            else {
+            } else {
                 $regexp = "\033" . str_replace("\033", '\\' . "\033", $regexp) . "\033um";
             }
-        }
-        else {
+        } else {
             $regexp = "\033" . preg_quote($regexp, "\033") . "\033";
         }
 
@@ -257,7 +271,8 @@ class BatcheditRequest {
     /**
      *
      */
-    private function parseReplacement() {
+    private function parseReplacement()
+    {
         global $INPUT;
 
         if (!$INPUT->post->has('replace')) {
@@ -266,15 +281,13 @@ class BatcheditRequest {
 
         $replace = str_replace("\r\n", "\n", $INPUT->post->str('replace'));
 
-        $unescape = function($matches) {
-            static $unescaped = array('n' => "\n", 'r' => "\r", 't' => "\t");
+        $unescape = function ($matches) {
+            static $unescaped = ['n' => "\n", 'r' => "\r", 't' => "\t"];
 
             if (strlen($matches[1]) % 2) {
                 return substr($matches[1], 1) . $unescaped[$matches[2]];
             }
-            else {
-                return $matches[0];
-            }
+            return $matches[0];
         };
 
         return preg_replace_callback('/(\\\\+)([nrt])/', $unescape, $replace);
@@ -283,7 +296,8 @@ class BatcheditRequest {
     /**
      *
      */
-    private function parseSummary() {
+    private function parseSummary()
+    {
         global $INPUT;
 
         if (!$INPUT->post->has('summary')) {
@@ -296,11 +310,12 @@ class BatcheditRequest {
     /**
      *
      */
-    private function parseAppliedMatches() {
+    private function parseAppliedMatches()
+    {
         global $INPUT;
 
         if (!$INPUT->post->has('apply')) {
-            return array();
+            return [];
         }
 
         $matchIds = json_decode($INPUT->post->str('apply'));
