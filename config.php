@@ -9,7 +9,7 @@
 
 class BatcheditConfig
 {
-    const COOKIE = 'BatchEditConfig';
+    public const COOKIE = 'BatchEditConfig';
 
     private $config;
 

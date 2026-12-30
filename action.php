@@ -1,9 +1,5 @@
 <?php
 
-use dokuwiki\Extension\ActionPlugin;
-use dokuwiki\Extension\EventHandler;
-use dokuwiki\Ip;
-
 /**
  * Plugin BatchEdit
  *
@@ -11,13 +7,18 @@ use dokuwiki\Ip;
  * @author     Mykola Ostrovskyy <dwpforge@gmail.com>
  */
 
+use dokuwiki\Extension\ActionPlugin;
+use dokuwiki\Extension\EventHandler;
+use dokuwiki\Ip;
+
+// phpcs:disable PSR1.Files.SideEffects.FoundWithSymbols
 require_once(DOKU_PLUGIN . 'batchedit/admin.php');
 require_once(DOKU_PLUGIN . 'batchedit/config.php');
 require_once(DOKU_PLUGIN . 'batchedit/server.php');
 
 class action_plugin_batchedit extends ActionPlugin
 {
-    const YEAR_IN_SECONDS = 31536000;
+    public const YEAR_IN_SECONDS = 31536000;
 
     /**
      * Register callbacks
@@ -132,7 +133,13 @@ class action_plugin_batchedit extends ActionPlugin
 
             case 'js':
                 $type = 'script';
-                $data = ['type' => 'text/javascript', 'charset' => 'utf-8', 'src' => $fileName, '_data' => '', 'defer' => 'defer'];
+                $data = [
+                    'type' => 'text/javascript',
+                    'charset' => 'utf-8',
+                    'src' => $fileName,
+                    '_data' => '',
+                    'defer' => 'defer',
+                ];
                 break;
         }
 

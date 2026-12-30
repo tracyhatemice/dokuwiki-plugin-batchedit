@@ -7,11 +7,12 @@
  * @author     Mykola Ostrovskyy <dwpforge@gmail.com>
  */
 
+// phpcs:disable PSR1.Files.SideEffects.FoundWithSymbols
 require_once(DOKU_PLUGIN . 'batchedit/engine.php');
 
 class BatcheditServer
 {
-    const AJAX_COOKIE = '{7b4e584c-bf85-4f7b-953b-15e327df08ff}';
+    public const AJAX_COOKIE = '{7b4e584c-bf85-4f7b-953b-15e327df08ff}';
 
     private $plugin;
     /**

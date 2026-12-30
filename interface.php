@@ -7,10 +7,11 @@
  * @author     Mykola Ostrovskyy <dwpforge@gmail.com>
  */
 
+// phpcs:disable PSR1.Classes.ClassDeclaration.MultipleClasses
 class BatcheditMessage
 {
-    const ERROR = 1;
-    const WARNING = 2;
+    public const ERROR = 1;
+    public const WARNING = 2;
 
     public $type;
     public $data;
@@ -297,7 +298,11 @@ class BatcheditInterface
      */
     private function printPageStats($page)
     {
-        $stats = $this->getLang('sts_page', $page->getId(), $this->getLangPlural('sts_matches', count($page->getMatches())));
+        $stats = $this->getLang(
+            'sts_page',
+            $page->getId(),
+            $this->getLangPlural('sts_matches', count($page->getMatches()))
+        );
 
         echo '<div class="be-stats">';
 
@@ -454,6 +459,7 @@ class BatcheditInterface
                     case 'regexp':
                         return isset($_REQUEST['advregexp']) ? 'hnt_advregexpsearch' : 'hnt_regexpsearch';
                 }
+                break;
             case 'replace':
                 return 'hnt_' . $_REQUEST['searchmode'] . 'replace';
         }
@@ -695,7 +701,8 @@ class BatcheditInterface
      */
     private function printSubmitButton($name, $label, $enabled = true)
     {
-        $html = '<input type="submit" class="button be-button be-submit" name="' . $name . '" value="' . $this->getLang($label) . '"';
+        $html = '<input type="submit" class="button be-button be-submit" name="' . $name
+            . '" value="' . $this->getLang($label) . '"';
 
         if (!$enabled) {
             $html .= ' disabled="disabled"';
@@ -709,7 +716,8 @@ class BatcheditInterface
      */
     private function printButton($name, $label)
     {
-        echo '<input type="button" class="button be-button" name="' . $name . '" value="' . $this->getLang($label) . '" />';
+        echo '<input type="button" class="button be-button" name="' . $name
+            . '" value="' . $this->getLang($label) . '" />';
     }
 
     /**

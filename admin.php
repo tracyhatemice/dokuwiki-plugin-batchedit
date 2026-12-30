@@ -1,7 +1,5 @@
 <?php
 
-use dokuwiki\Extension\AdminPlugin;
-
 /**
  * Plugin BatchEdit
  *
@@ -9,6 +7,9 @@ use dokuwiki\Extension\AdminPlugin;
  * @author     Mykola Ostrovskyy <dwpforge@gmail.com>
  */
 
+use dokuwiki\Extension\AdminPlugin;
+
+// phpcs:disable PSR1.Files.SideEffects.FoundWithSymbols
 require_once(DOKU_PLUGIN . 'batchedit/config.php');
 require_once(DOKU_PLUGIN . 'batchedit/engine.php');
 require_once(DOKU_PLUGIN . 'batchedit/interface.php');
@@ -174,7 +175,11 @@ class admin_plugin_batchedit extends AdminPlugin
      */
     private function markMatches($engine, $request)
     {
-        if (!$this->config->getConf('keepmarks') || $this->session->getMatchCount() == 0 || empty($request->getAppliedMatches())) {
+        if (
+            !$this->config->getConf('keepmarks') ||
+            $this->session->getMatchCount() == 0 ||
+            empty($request->getAppliedMatches())
+        ) {
             return;
         }
 

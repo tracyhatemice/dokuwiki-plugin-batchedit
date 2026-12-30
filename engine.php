@@ -1,9 +1,5 @@
 <?php
 
-use dokuwiki\Utf8\Clean;
-use dokuwiki\Utf8\PhpString;
-use dokuwiki\Search\Indexer;
-
 /**
  * Plugin BatchEdit: Search and replace engine
  *
@@ -11,6 +7,12 @@ use dokuwiki\Search\Indexer;
  * @author     Mykola Ostrovskyy <dwpforge@gmail.com>
  */
 
+use dokuwiki\Utf8\Clean;
+use dokuwiki\Utf8\PhpString;
+use dokuwiki\Search\Indexer;
+
+// phpcs:disable PSR1.Files.SideEffects.FoundWithSymbols
+// phpcs:disable PSR1.Classes.ClassDeclaration.MultipleClasses
 require_once(DOKU_PLUGIN . 'batchedit/interface.php');
 
 class BatcheditException extends Exception
@@ -114,7 +116,12 @@ class BatcheditMatch
         }
         $this->replacedText = $replaced;
         $this->contextBefore = $this->cropContextBefore($pageText, $pageOffset, $contextChars, $contextLines);
-        $this->contextAfter = $this->cropContextAfter($pageText, $pageOffset + strlen($text), $contextChars, $contextLines);
+        $this->contextAfter = $this->cropContextAfter(
+            $pageText,
+            $pageOffset + strlen($text),
+            $contextChars,
+            $contextLines
+        );
         $this->marked = false;
         $this->applied = false;
     }
@@ -225,7 +232,15 @@ class BatcheditMatch
      */
     public function __unserialize(array $data): void
     {
-        [$this->pageOffset, $this->originalText, $this->replacedText, $this->contextBefore, $this->contextAfter, $this->marked, $this->applied] = $data;
+        [
+            $this->pageOffset,
+            $this->originalText,
+            $this->replacedText,
+            $this->contextBefore,
+            $this->contextAfter,
+            $this->marked,
+            $this->applied,
+        ] = $data;
     }
 
     /**
@@ -468,7 +483,15 @@ class BatcheditPage
      */
     private function addMatch($text, $offset, $matched, $regexp, $replacement, $contextChars, $contextLines)
     {
-        $this->matches[$offset] = new BatcheditMatch($text, $offset, $matched, $regexp, $replacement, $contextChars, $contextLines);
+        $this->matches[$offset] = new BatcheditMatch(
+            $text,
+            $offset,
+            $matched,
+            $regexp,
+            $replacement,
+            $contextChars,
+            $contextLines
+        );
     }
 
     /**
@@ -502,7 +525,7 @@ class BatcheditPage
 
 class BatcheditSessionCache
 {
-    const PRUNE_PERIOD = 3600;
+    public const PRUNE_PERIOD = 3600;
 
     private $expirationTime;
 
@@ -747,7 +770,10 @@ class BatcheditSession
 
         [$warnings, $this->matches, $this->pages] = $matches;
 
-        $this->warnings = array_filter($warnings, fn($message) => in_array($message->getId(), self::$persistentWarnings));
+        $this->warnings = array_filter(
+            $warnings,
+            fn($message) => in_array($message->getId(), self::$persistentWarnings)
+        );
 
         return true;
     }
@@ -890,7 +916,9 @@ class BatcheditSession
         $properties['regexp'] = $request->getRegexp();
         $properties['replacement'] = $request->getReplacement();
         $properties['searchlimit'] = $config->getConf('searchlimit') ? $config->getConf('searchmax') : 0;
-        $properties['matchctx'] = $config->getConf('matchctx') ? $config->getConf('ctxchars') . ',' . $config->getConf('ctxlines') : 0;
+        $properties['matchctx'] = $config->getConf('matchctx')
+            ? $config->getConf('ctxchars') . ',' . $config->getConf('ctxlines')
+            : 0;
         $properties['tplpatterns'] = $config->getConf('tplpatterns');
 
         return $properties;
@@ -1049,11 +1077,11 @@ class BatcheditMarkPolicyVerifyContext extends BatcheditMarkPolicy
 
 class BatcheditProgress
 {
-    const UNKNOWN = 0;
-    const SEARCH = 1;
-    const APPLY = 2;
-    const SCALE = 1000;
-    const SAVE_PERIOD = 0.25;
+    public const UNKNOWN = 0;
+    public const SEARCH = 1;
+    public const APPLY = 2;
+    public const SCALE = 1000;
+    public const SAVE_PERIOD = 0.25;
 
     private $fileName;
     private $operation;
@@ -1126,16 +1154,16 @@ class BatcheditProgress
 
 class BatcheditEngine
 {
-    const VERIFY_BOTH = 1;
-    const VERIFY_MATCHED = 2;
-    const VERIFY_OFFSET = 3;
-    const VERIFY_CONTEXT = 4;
+    public const VERIFY_BOTH = 1;
+    public const VERIFY_MATCHED = 2;
+    public const VERIFY_OFFSET = 3;
+    public const VERIFY_CONTEXT = 4;
 
     // These constants are used to take into account the time that plugin spends outside
     // of the engine. For example, this can be time spent by DokuWiki itself, time for
     // request parsing, session loading and saving, etc.
-    const NON_ENGINE_TIME_RATIO = 0.1;
-    const NON_ENGINE_TIME_MAX = 5;
+    public const NON_ENGINE_TIME_RATIO = 0.1;
+    public const NON_ENGINE_TIME_MAX = 5;
 
     private $session;
     private $startTime;
@@ -1162,8 +1190,15 @@ class BatcheditEngine
     /**
      *
      */
-    public function findMatches($namespace, $regexp, $replacement, $limit, $contextChars, $contextLines, $applyTemplatePatterns)
-    {
+    public function findMatches(
+        $namespace,
+        $regexp,
+        $replacement,
+        $limit,
+        $contextChars,
+        $contextLines,
+        $applyTemplatePatterns
+    ) {
         $index = $this->getPageIndex($namespace);
         $progress = new BatcheditProgress($this->session->getId(), BatcheditProgress::SEARCH, count($index));
 
@@ -1212,11 +1247,17 @@ class BatcheditEngine
     {
         switch ($policy) {
             case self::VERIFY_BOTH:
-                $policy = new BatcheditMarkPolicyVerifyBoth($this->session->getPages(), $this->session->getCachedPages());
+                $policy = new BatcheditMarkPolicyVerifyBoth(
+                    $this->session->getPages(),
+                    $this->session->getCachedPages()
+                );
                 break;
 
             case self::VERIFY_MATCHED:
-                $policy = new BatcheditMarkPolicyVerifyMatched($this->session->getPages(), $this->session->getCachedPages());
+                $policy = new BatcheditMarkPolicyVerifyMatched(
+                    $this->session->getPages(),
+                    $this->session->getCachedPages()
+                );
                 break;
 
             case self::VERIFY_OFFSET:
@@ -1246,7 +1287,11 @@ class BatcheditEngine
         $progress = new BatcheditProgress(
             $this->session->getId(),
             BatcheditProgress::APPLY,
-            array_reduce($this->session->getPages(), fn($marks, $page) => $marks + ($page->hasMarkedMatches() && $page->hasUnappliedMatches() ? 1 : 0), 0)
+            array_reduce(
+                $this->session->getPages(),
+                fn($marks, $page) => $marks + ($page->hasMarkedMatches() && $page->hasUnappliedMatches() ? 1 : 0),
+                0
+            )
         );
 
         foreach ($this->session->getPages() as $page) {

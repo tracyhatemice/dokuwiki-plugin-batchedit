@@ -1,7 +1,5 @@
 <?php
 
-use dokuwiki\File\Resolver;
-
 /**
  * Plugin BatchEdit: User request
  *
@@ -9,6 +7,10 @@ use dokuwiki\File\Resolver;
  * @author     Mykola Ostrovskyy <dwpforge@gmail.com>
  */
 
+use dokuwiki\File\Resolver;
+
+// phpcs:disable PSR1.Files.SideEffects.FoundWithSymbols
+// phpcs:disable PSR1.Classes.ClassDeclaration.MultipleClasses
 require_once(DOKU_PLUGIN . 'batchedit/engine.php');
 
 /**
@@ -22,9 +24,9 @@ class BatcheditNamespaceResolver extends Resolver
 
 class BatcheditRequest
 {
-    const COMMAND_WELCOME = 'welcome';
-    const COMMAND_PREVIEW = 'preview';
-    const COMMAND_APPLY = 'apply';
+    public const COMMAND_WELCOME = 'welcome';
+    public const COMMAND_PREVIEW = 'preview';
+    public const COMMAND_APPLY = 'apply';
 
     private $command;
     private $sessionId;
