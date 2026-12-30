@@ -1,5 +1,9 @@
 <?php
 
+use dokuwiki\Extension\ActionPlugin;
+use dokuwiki\Extension\EventHandler;
+use dokuwiki\Ip;
+
 /**
  * Plugin BatchEdit
  *
@@ -11,14 +15,15 @@ require_once(DOKU_PLUGIN . 'batchedit/admin.php');
 require_once(DOKU_PLUGIN . 'batchedit/config.php');
 require_once(DOKU_PLUGIN . 'batchedit/server.php');
 
-class action_plugin_batchedit extends DokuWiki_Action_Plugin {
-
+class action_plugin_batchedit extends ActionPlugin
+{
     const YEAR_IN_SECONDS = 31536000;
 
     /**
      * Register callbacks
      */
-    public function register(Doku_Event_Handler $controller) {
+    public function register(EventHandler $controller)
+    {
         if ($this->isBatchEditAjax()) {
             $controller->register_hook('AJAX_CALL_UNKNOWN', 'BEFORE', $this, 'onAjaxCallUnknown');
         }
@@ -34,7 +39,8 @@ class action_plugin_batchedit extends DokuWiki_Action_Plugin {
     /**
      *
      */
-    public function onAjaxCallUnknown($event, $param) {
+    public function onAjaxCallUnknown($event, $param)
+    {
         if ($event->data == 'batchedit') {
             $event->preventDefault();
             $event->stopPropagation();
@@ -48,7 +54,8 @@ class action_plugin_batchedit extends DokuWiki_Action_Plugin {
     /**
      *
      */
-    public function onBeforeHeadersSend($event, $param) {
+    public function onBeforeHeadersSend($event, $param)
+    {
         global $conf;
 
         if (!auth_isadmin()) {
@@ -57,7 +64,7 @@ class action_plugin_batchedit extends DokuWiki_Action_Plugin {
 
         $admin = admin_plugin_batchedit::getInstance();
 
-        if ($admin == NULL) {
+        if ($admin == null) {
             return;
         }
 
@@ -65,19 +72,20 @@ class action_plugin_batchedit extends DokuWiki_Action_Plugin {
         setcookie(
             BatcheditConfig::COOKIE,
             $admin->getConfig()->serialize(),
-            array(
+            [
                 'expires' => time() + self::YEAR_IN_SECONDS,
                 'path' => $cookieDir,
-                'secure' => !empty($conf['securecookie']) && \dokuwiki\Ip::isSsl(),
+                'secure' => !empty($conf['securecookie']) && Ip::isSsl(),
                 'samesite' => 'Strict',
-            )
+            ]
         );
     }
 
     /**
      *
      */
-    public function onBeforeMetaheaderOutput($event, $param) {
+    public function onBeforeMetaheaderOutput($event, $param)
+    {
         if (!auth_isadmin()) {
             return;
         }
@@ -91,7 +99,8 @@ class action_plugin_batchedit extends DokuWiki_Action_Plugin {
     /**
      *
      */
-    private function isBatchEditAjax() {
+    private function isBatchEditAjax()
+    {
         global $INPUT;
 
         return $INPUT->str('call') === 'batchedit';
@@ -100,7 +109,8 @@ class action_plugin_batchedit extends DokuWiki_Action_Plugin {
     /**
      *
      */
-    private function isBatchEdit() {
+    private function isBatchEdit()
+    {
         global $INPUT;
 
         return $INPUT->str('do') === 'admin' && $INPUT->str('page') === 'batchedit';
@@ -109,19 +119,20 @@ class action_plugin_batchedit extends DokuWiki_Action_Plugin {
     /**
      *
      */
-    private function addTemplateHeaderInclude($event, $fileName) {
+    private function addTemplateHeaderInclude($event, $fileName)
+    {
         $type = '';
         $fileName = DOKU_BASE . 'lib/plugins/batchedit/' . $fileName;
 
         switch (pathinfo($fileName, PATHINFO_EXTENSION)) {
             case 'css':
                 $type = 'link';
-                $data = array('type' => 'text/css', 'rel' => 'stylesheet', 'href' => $fileName);
+                $data = ['type' => 'text/css', 'rel' => 'stylesheet', 'href' => $fileName];
                 break;
 
             case 'js':
                 $type = 'script';
-                $data = array('type' => 'text/javascript', 'charset' => 'utf-8', 'src' => $fileName, '_data' => '', 'defer' => 'defer');
+                $data = ['type' => 'text/javascript', 'charset' => 'utf-8', 'src' => $fileName, '_data' => '', 'defer' => 'defer'];
                 break;
         }
 

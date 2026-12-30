@@ -1,5 +1,7 @@
 <?php
 
+use dokuwiki\Extension\AdminPlugin;
+
 /**
  * Plugin BatchEdit
  *
@@ -12,19 +14,21 @@ require_once(DOKU_PLUGIN . 'batchedit/engine.php');
 require_once(DOKU_PLUGIN . 'batchedit/interface.php');
 require_once(DOKU_PLUGIN . 'batchedit/request.php');
 
-class admin_plugin_batchedit extends DokuWiki_Admin_Plugin {
-
-    private static $instance = NULL;
+class admin_plugin_batchedit extends AdminPlugin
+{
+    private static $instance;
 
     private $command;
     private $config;
     private $session;
 
-    public static function getInstance() {
+    public static function getInstance()
+    {
         return self::$instance;
     }
 
-    public function __construct() {
+    public function __construct()
+    {
         $this->command = BatcheditRequest::COMMAND_WELCOME;
         $this->config = new BatcheditConfig();
         $this->session = new BatcheditSession($this->getConf('sessionexp'));
@@ -35,18 +39,19 @@ class admin_plugin_batchedit extends DokuWiki_Admin_Plugin {
     /**
      *
      */
-    public function getConfig() {
+    public function getConfig()
+    {
         return $this->config;
     }
 
     /**
      * Handle user request
      */
-    public function handle() {
+    public function handle()
+    {
         try {
             $this->handleRequest();
-        }
-        catch (BatcheditException $error) {
+        } catch (BatcheditException $error) {
             $this->session->setError($error);
             $this->session->expire();
         }
@@ -55,7 +60,8 @@ class admin_plugin_batchedit extends DokuWiki_Admin_Plugin {
     /**
      * Output appropriate html
      */
-    public function html() {
+    public function html()
+    {
         $interface = new BatcheditInterface($this);
 
         $interface->configure($this->config);
@@ -64,8 +70,12 @@ class admin_plugin_batchedit extends DokuWiki_Admin_Plugin {
         $interface->printMessages($this->session->getMessages());
 
         if ($this->session->getMatchCount() > 0) {
-            $interface->printTotalStats($this->command, $this->session->getMatchCount(),
-                    $this->session->getPageCount(), $this->session->getEditCount());
+            $interface->printTotalStats(
+                $this->command,
+                $this->session->getMatchCount(),
+                $this->session->getPageCount(),
+                $this->session->getEditCount()
+            );
             $interface->printMatches($this->session->getPages());
         }
 
@@ -76,7 +86,8 @@ class admin_plugin_batchedit extends DokuWiki_Admin_Plugin {
     /**
      *
      */
-    private function handleRequest() {
+    private function handleRequest()
+    {
         global $INPUT;
 
         // Validate POST CSRF token before parsing POST parameters or mutating $this->config
@@ -105,7 +116,8 @@ class admin_plugin_batchedit extends DokuWiki_Admin_Plugin {
     /**
      *
      */
-    private function handlePreview($request) {
+    private function handlePreview($request)
+    {
         $engine = $this->createEngine();
 
         $this->session->setId($request->getSessionId());
@@ -117,7 +129,8 @@ class admin_plugin_batchedit extends DokuWiki_Admin_Plugin {
     /**
      *
      */
-    private function handleApply($request) {
+    private function handleApply($request)
+    {
         $engine = $this->createEngine();
 
         if (!$this->session->load($request, $this->config)) {
@@ -131,7 +144,8 @@ class admin_plugin_batchedit extends DokuWiki_Admin_Plugin {
     /**
      *
      */
-    private function createEngine() {
+    private function createEngine()
+    {
         if ($this->getConf('timelimit') > 0) {
             set_time_limit($this->getConf('timelimit'));
         }
@@ -142,17 +156,24 @@ class admin_plugin_batchedit extends DokuWiki_Admin_Plugin {
     /**
      *
      */
-    private function findMatches($engine, $request) {
-        $engine->findMatches($request->getNamespace(), $request->getRegexp(), $request->getReplacement(),
-                $this->config->getConf('searchlimit') ? $this->config->getConf('searchmax') : -1,
-                $this->config->getConf('matchctx') ? $this->config->getConf('ctxchars') : 0,
-                $this->config->getConf('ctxlines'), $this->config->getConf('tplpatterns'));
+    private function findMatches($engine, $request)
+    {
+        $engine->findMatches(
+            $request->getNamespace(),
+            $request->getRegexp(),
+            $request->getReplacement(),
+            $this->config->getConf('searchlimit') ? $this->config->getConf('searchmax') : -1,
+            $this->config->getConf('matchctx') ? $this->config->getConf('ctxchars') : 0,
+            $this->config->getConf('ctxlines'),
+            $this->config->getConf('tplpatterns')
+        );
     }
 
     /**
      *
      */
-    private function markMatches($engine, $request) {
+    private function markMatches($engine, $request)
+    {
         if (!$this->config->getConf('keepmarks') || $this->session->getMatchCount() == 0 || empty($request->getAppliedMatches())) {
             return;
         }
@@ -163,7 +184,8 @@ class admin_plugin_batchedit extends DokuWiki_Admin_Plugin {
     /**
      *
      */
-    private function applyMatches($engine, $request) {
+    private function applyMatches($engine, $request)
+    {
         if ($this->session->getMatchCount() == 0 || empty($request->getAppliedMatches())) {
             return;
         }

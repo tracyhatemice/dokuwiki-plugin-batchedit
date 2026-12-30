@@ -1,5 +1,9 @@
 <?php
 
+use dokuwiki\Utf8\Clean;
+use dokuwiki\Utf8\PhpString;
+use dokuwiki\Search\Indexer;
+
 /**
  * Plugin BatchEdit: Search and replace engine
  *
@@ -9,14 +13,15 @@
 
 require_once(DOKU_PLUGIN . 'batchedit/interface.php');
 
-class BatcheditException extends Exception {
-
+class BatcheditException extends Exception
+{
     private $arguments;
 
     /**
      * Accepts message id followed by optional arguments.
      */
-    public function __construct($messageId) {
+    public function __construct($messageId)
+    {
         parent::__construct($messageId);
 
         $this->arguments = func_get_args();
@@ -25,63 +30,69 @@ class BatcheditException extends Exception {
     /**
      *
      */
-    public function getArguments() {
+    public function getArguments()
+    {
         return $this->arguments;
     }
 }
 
-class BatcheditEmptyNamespaceException extends BatcheditException {
-
+class BatcheditEmptyNamespaceException extends BatcheditException
+{
     /**
      *
      */
-    public function __construct($namespace) {
+    public function __construct($namespace)
+    {
         parent::__construct('err_emptyns', $namespace);
     }
 }
 
-class BatcheditPageApplyException extends BatcheditException {
-
+class BatcheditPageApplyException extends BatcheditException
+{
     /**
      * Accepts message and page ids followed by optional arguments.
      */
-    public function __construct($messageId, $pageId) {
+    public function __construct($messageId, $pageId)
+    {
         parent::__construct(...func_get_args());
     }
 }
 
-class BatcheditAccessControlException extends BatcheditPageApplyException {
-
+class BatcheditAccessControlException extends BatcheditPageApplyException
+{
     /**
      *
      */
-    public function __construct($pageId) {
+    public function __construct($pageId)
+    {
         parent::__construct('war_norights', $pageId);
     }
 }
 
-class BatcheditPageLockedException extends BatcheditPageApplyException {
-
+class BatcheditPageLockedException extends BatcheditPageApplyException
+{
     /**
      *
      */
-    public function __construct($pageId, $lockedBy) {
+    public function __construct($pageId, $lockedBy)
+    {
         parent::__construct('war_pagelock', $pageId, $lockedBy);
     }
 }
 
-class BatcheditMatchApplyException extends BatcheditPageApplyException {
-
+class BatcheditMatchApplyException extends BatcheditPageApplyException
+{
     /**
      *
      */
-    public function __construct($matchId) {
+    public function __construct($matchId)
+    {
         parent::__construct('war_matchfail', $matchId);
     }
 }
 
-class BatcheditMatch {
-
+class BatcheditMatch
+{
     private $pageOffset;
     private $originalText;
     private $replacedText;
@@ -93,7 +104,8 @@ class BatcheditMatch {
     /**
      *
      */
-    public function __construct($pageText, $pageOffset, $text, $regexp, $replacement, $contextChars, $contextLines) {
+    public function __construct($pageText, $pageOffset, $text, $regexp, $replacement, $contextChars, $contextLines)
+    {
         $this->pageOffset = $pageOffset;
         $this->originalText = $text;
         $replaced = @preg_replace($regexp, $replacement, $text);
@@ -103,63 +115,71 @@ class BatcheditMatch {
         $this->replacedText = $replaced;
         $this->contextBefore = $this->cropContextBefore($pageText, $pageOffset, $contextChars, $contextLines);
         $this->contextAfter = $this->cropContextAfter($pageText, $pageOffset + strlen($text), $contextChars, $contextLines);
-        $this->marked = FALSE;
-        $this->applied = FALSE;
+        $this->marked = false;
+        $this->applied = false;
     }
 
     /**
      *
      */
-    public function getPageOffset() {
+    public function getPageOffset()
+    {
         return $this->pageOffset;
     }
 
     /**
      *
      */
-    public function getOriginalText() {
+    public function getOriginalText()
+    {
         return $this->originalText;
     }
 
     /**
      *
      */
-    public function getReplacedText() {
+    public function getReplacedText()
+    {
         return $this->replacedText;
     }
 
     /**
      *
      */
-    public function getContextBefore() {
+    public function getContextBefore()
+    {
         return $this->contextBefore;
     }
 
     /**
      *
      */
-    public function getContextAfter() {
+    public function getContextAfter()
+    {
         return $this->contextAfter;
     }
 
     /**
      *
      */
-    public function mark($marked = TRUE) {
+    public function mark($marked = true)
+    {
         $this->marked = $marked;
     }
 
     /**
      *
      */
-    public function isMarked() {
+    public function isMarked()
+    {
         return $this->marked;
     }
 
     /**
      *
      */
-    public function apply($pageText, $offsetDelta) {
+    public function apply($pageText, $offsetDelta)
+    {
         $pageOffset = $this->pageOffset + $offsetDelta;
         $currentText = substr($pageText, $pageOffset, strlen($this->originalText));
 
@@ -170,7 +190,7 @@ class BatcheditMatch {
         $before = substr($pageText, 0, $pageOffset);
         $after = substr($pageText, $pageOffset + strlen($this->originalText));
 
-        $this->applied = TRUE;
+        $this->applied = true;
 
         return $before . $this->replacedText . $after;
     }
@@ -178,49 +198,53 @@ class BatcheditMatch {
     /**
      *
      */
-    public function rollback() {
-        $this->applied = FALSE;
+    public function rollback()
+    {
+        $this->applied = false;
     }
 
     /**
      *
      */
-    public function isApplied() {
+    public function isApplied()
+    {
         return $this->applied;
     }
 
     /**
      *
      */
-    public function __serialize(): array {
-        return array($this->pageOffset, $this->originalText, $this->replacedText,
-                $this->contextBefore, $this->contextAfter, $this->marked, $this->applied);
+    public function __serialize(): array
+    {
+        return [$this->pageOffset, $this->originalText, $this->replacedText,
+                $this->contextBefore, $this->contextAfter, $this->marked, $this->applied];
     }
 
     /**
      *
      */
-    public function __unserialize(array $data): void {
-        list($this->pageOffset, $this->originalText, $this->replacedText,
-                $this->contextBefore, $this->contextAfter, $this->marked, $this->applied) = $data;
+    public function __unserialize(array $data): void
+    {
+        [$this->pageOffset, $this->originalText, $this->replacedText, $this->contextBefore, $this->contextAfter, $this->marked, $this->applied] = $data;
     }
 
     /**
      *
      */
-    private function cropContextBefore($pageText, $pageOffset, $contextChars, $contextLines) {
+    private function cropContextBefore($pageText, $pageOffset, $contextChars, $contextLines)
+    {
         if ($contextChars == 0) {
             return '';
         }
 
-        $start = \dokuwiki\Utf8\Clean::correctIdx($pageText, max(0, $pageOffset - $contextChars * 4), true);
+        $start = Clean::correctIdx($pageText, max(0, $pageOffset - $contextChars * 4), true);
         $slice = substr($pageText, $start, $pageOffset - $start);
 
-        $context = \dokuwiki\Utf8\PhpString::substr($slice, -$contextChars);
+        $context = PhpString::substr($slice, -$contextChars);
         $count = preg_match_all('/\n/', $context, $match, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 
         if ($count > $contextLines) {
-            $context = substr($context, $match[$count - $contextLines - 1][0][1] + 1);
+            return substr($context, $match[$count - $contextLines - 1][0][1] + 1);
         }
 
         return $context;
@@ -229,76 +253,87 @@ class BatcheditMatch {
     /**
      *
      */
-    private function cropContextAfter($pageText, $pageOffset, $contextChars, $contextLines) {
+    private function cropContextAfter($pageText, $pageOffset, $contextChars, $contextLines)
+    {
         if ($contextChars == 0) {
             return '';
         }
 
-        $end = \dokuwiki\Utf8\Clean::correctIdx($pageText, min(strlen($pageText), $pageOffset + $contextChars * 4), false);
+        $end = Clean::correctIdx($pageText, min(strlen($pageText), $pageOffset + $contextChars * 4), false);
         $slice = substr($pageText, $pageOffset, $end - $pageOffset);
-        $context = \dokuwiki\Utf8\PhpString::substr($slice, 0, $contextChars);
+        $context = PhpString::substr($slice, 0, $contextChars);
         $count = preg_match_all('/\n/', $context, $match, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 
         if ($count > $contextLines) {
-            $context = substr($context, 0, $match[$contextLines][0][1]);
+            return substr($context, 0, $match[$contextLines][0][1]);
         }
 
         return $context;
     }
 }
 
-class BatcheditPage {
-
+class BatcheditPage
+{
     private $id;
     private $matches;
 
     /**
      *
      */
-    public function __construct($id) {
+    public function __construct($id)
+    {
         $this->id = $id;
-        $this->matches = array();
+        $this->matches = [];
     }
 
     /**
      *
      */
-    public function getId() {
+    public function getId()
+    {
         return $this->id;
     }
 
     /**
      *
      */
-    public function findMatches($regexp, $replacement, $limit, $contextChars, $contextLines, $applyTemplatePatterns) {
+    public function findMatches($regexp, $replacement, $limit, $contextChars, $contextLines, $applyTemplatePatterns)
+    {
         $text = rawWiki($this->id);
         $count = @preg_match_all($regexp, $text, $match, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
 
-        if ($count === FALSE) {
+        if ($count === false) {
             throw new BatcheditException('err_pregfailed');
         }
 
-        $interrupted = FALSE;
+        $interrupted = false;
 
         if ($limit >= 0 && $count > $limit) {
             $count = $limit;
-            $interrupted = TRUE;
+            $interrupted = true;
         }
 
         if ($applyTemplatePatterns) {
-            $data = array(
+            $data = [
                 'id' => $this->id,
                 'tpl' => $replacement,
                 'tplfile' => '',
                 'doreplace' => true
-            );
+            ];
 
             $replacement = parsePageTemplate($data);
         }
 
         for ($i = 0; $i < $count; $i++) {
-            $this->addMatch($text, $match[$i][0][1], $match[$i][0][0], $regexp, $replacement,
-                    $contextChars, $contextLines);
+            $this->addMatch(
+                $text,
+                $match[$i][0][1],
+                $match[$i][0][0],
+                $regexp,
+                $replacement,
+                $contextChars,
+                $contextLines
+            );
         }
 
         return $interrupted;
@@ -307,14 +342,16 @@ class BatcheditPage {
     /**
      *
      */
-    public function getMatches() {
+    public function getMatches()
+    {
         return $this->matches;
     }
 
     /**
      *
      */
-    public function markMatch($offset) {
+    public function markMatch($offset)
+    {
         if (array_key_exists($offset, $this->matches)) {
             $this->matches[$offset]->mark();
         }
@@ -323,12 +360,13 @@ class BatcheditPage {
     /**
      *
      */
-    public function hasMarkedMatches() {
-        $result = FALSE;
+    public function hasMarkedMatches()
+    {
+        $result = false;
 
         foreach ($this->matches as $match) {
             if ($match->isMarked()) {
-                $result = TRUE;
+                $result = true;
                 break;
             }
         }
@@ -339,12 +377,13 @@ class BatcheditPage {
     /**
      *
      */
-    public function hasUnmarkedMatches() {
-        $result = FALSE;
+    public function hasUnmarkedMatches()
+    {
+        $result = false;
 
         foreach ($this->matches as $match) {
             if (!$match->isMarked()) {
-                $result = TRUE;
+                $result = true;
                 break;
             }
         }
@@ -355,12 +394,13 @@ class BatcheditPage {
     /**
      *
      */
-    public function hasUnappliedMatches() {
-        $result = FALSE;
+    public function hasUnappliedMatches()
+    {
+        $result = false;
 
         foreach ($this->matches as $match) {
             if (!$match->isApplied()) {
-                $result = TRUE;
+                $result = true;
                 break;
             }
         }
@@ -371,7 +411,8 @@ class BatcheditPage {
     /**
      *
      */
-    public function applyMatches($summary, $minorEdit) {
+    public function applyMatches($summary, $minorEdit)
+    {
         $locked = false;
         try {
             $this->lock();
@@ -389,8 +430,7 @@ class BatcheditPage {
             }
 
             saveWikiText($this->id, $text, $summary, $minorEdit);
-        }
-        catch (Exception $error) {
+        } catch (Exception $error) {
             $this->rollbackMatches();
 
             if ($error instanceof BatcheditMatchApplyException) {
@@ -398,8 +438,7 @@ class BatcheditPage {
             }
 
             throw $error;
-        }
-        finally {
+        } finally {
             if ($locked) {
                 unlock($this->id);
             }
@@ -411,35 +450,39 @@ class BatcheditPage {
     /**
      *
      */
-    public function __serialize(): array {
-        return array($this->id, $this->matches);
+    public function __serialize(): array
+    {
+        return [$this->id, $this->matches];
     }
 
     /**
      *
      */
-    public function __unserialize(array $data): void {
-        list($this->id, $this->matches) = $data;
+    public function __unserialize(array $data): void
+    {
+        [$this->id, $this->matches] = $data;
     }
 
     /**
      *
      */
-    private function addMatch($text, $offset, $matched, $regexp, $replacement, $contextChars, $contextLines) {
+    private function addMatch($text, $offset, $matched, $regexp, $replacement, $contextChars, $contextLines)
+    {
         $this->matches[$offset] = new BatcheditMatch($text, $offset, $matched, $regexp, $replacement, $contextChars, $contextLines);
     }
 
     /**
      *
      */
-    private function lock() {
+    private function lock()
+    {
         if (auth_quickaclcheck($this->id) < AUTH_EDIT) {
             throw new BatcheditAccessControlException($this->id);
         }
 
         $lockedBy = checklock($this->id);
 
-        if ($lockedBy != FALSE) {
+        if ($lockedBy != false) {
             throw new BatcheditPageLockedException($this->id, $lockedBy);
         }
 
@@ -449,37 +492,40 @@ class BatcheditPage {
     /**
      *
      */
-    private function rollbackMatches() {
+    private function rollbackMatches()
+    {
         foreach ($this->matches as $match) {
             $match->rollback();
         }
     }
 }
 
-class BatcheditSessionCache {
-
+class BatcheditSessionCache
+{
     const PRUNE_PERIOD = 3600;
 
     private $expirationTime;
 
-    private const ALLOWED_CLASSES = array(
+    private const ALLOWED_CLASSES = [
         BatcheditPage::class,
         BatcheditMatch::class,
         BatcheditErrorMessage::class,
         BatcheditWarningMessage::class,
-    );
+    ];
 
     /**
      *
      */
-    public static function isValidSessionId(string $id): bool {
+    public static function isValidSessionId(string $id): bool
+    {
         return preg_match('/^[0-9a-f]{32}$/', $id) === 1;
     }
 
     /**
      *
      */
-    private static function getCacheDir(): string {
+    private static function getCacheDir(): string
+    {
         global $conf;
 
         return $conf['cachedir'] . '/batchedit';
@@ -488,7 +534,8 @@ class BatcheditSessionCache {
     /**
      *
      */
-    public static function getFileName($name, $ext = '') {
+    public static function getFileName($name, $ext = '')
+    {
         if (!is_string($name) || !self::isValidSessionId($name)) {
             throw new BatcheditException('err_invreq');
         }
@@ -502,7 +549,8 @@ class BatcheditSessionCache {
     /**
      *
      */
-    public function __construct($expirationTime) {
+    public function __construct($expirationTime)
+    {
         $this->expirationTime = $expirationTime;
 
         io_mkdir_p(self::getCacheDir());
@@ -511,14 +559,16 @@ class BatcheditSessionCache {
     /**
      *
      */
-    public function __destruct() {
+    public function __destruct()
+    {
         $this->prune();
     }
 
     /**
      *
      */
-    public function save($id, $name, $data) {
+    public function save($id, $name, $data)
+    {
         $target = self::getFileName($id, $name);
         $tmp = $target . '.' . bin2hex(random_bytes(8)) . '.tmp';
         if (io_saveFile($tmp, serialize($data))) {
@@ -533,7 +583,8 @@ class BatcheditSessionCache {
     /**
      *
      */
-    public function load($id, $name) {
+    public function load($id, $name)
+    {
         $file = self::getFileName($id, $name);
         if (!is_file($file)) {
             return false;
@@ -543,41 +594,43 @@ class BatcheditSessionCache {
             return false;
         }
 
-        return @unserialize($raw, array('allowed_classes' => self::ALLOWED_CLASSES));
+        return @unserialize($raw, ['allowed_classes' => self::ALLOWED_CLASSES]);
     }
 
     /**
      *
      */
-    public function isValid($id) {
+    public function isValid($id)
+    {
         global $conf;
 
         $propsTime = @filemtime(self::getFileName($id, 'props'));
         $matchesTime = @filemtime(self::getFileName($id, 'matches'));
 
-        if ($propsTime === FALSE || $matchesTime === FALSE) {
-            return FALSE;
+        if ($propsTime === false || $matchesTime === false) {
+            return false;
         }
 
         $now = time();
 
         if ($propsTime + $this->expirationTime < $now || $matchesTime + $this->expirationTime < $now) {
-            return FALSE;
+            return false;
         }
 
         $changeLogTime = @filemtime($conf['changelog']);
 
-        if ($changeLogTime !== FALSE && ($changeLogTime > $propsTime || $changeLogTime > $matchesTime)) {
-            return FALSE;
+        if ($changeLogTime !== false && ($changeLogTime > $propsTime || $changeLogTime > $matchesTime)) {
+            return false;
         }
 
-        return TRUE;
+        return true;
     }
 
     /**
      *
      */
-    public function expire($id) {
+    public function expire($id)
+    {
         @unlink(self::getFileName($id, 'props'));
         @unlink(self::getFileName($id, 'matches'));
         @unlink(self::getFileName($id, 'progress'));
@@ -587,23 +640,24 @@ class BatcheditSessionCache {
     /**
      *
      */
-    private function prune() {
+    private function prune()
+    {
         $marker = self::getCacheDir() . '/_prune';
         $lastPrune = @filemtime($marker);
         $now = time();
 
-        if ($lastPrune !== FALSE && $lastPrune + self::PRUNE_PERIOD > $now) {
+        if ($lastPrune !== false && $lastPrune + self::PRUNE_PERIOD > $now) {
             return;
         }
 
         $directory = new GlobIterator(self::getCacheDir() . '/*.*');
-        $expired = array();
+        $expired = [];
 
         foreach ($directory as $fileInfo) {
             if ($fileInfo->getMTime() + $this->expirationTime < $now) {
                 $stem = pathinfo($fileInfo->getFilename(), PATHINFO_FILENAME);
                 if (self::isValidSessionId($stem)) {
-                    $expired[$stem] = TRUE;
+                    $expired[$stem] = true;
                 }
             }
         }
@@ -616,8 +670,8 @@ class BatcheditSessionCache {
     }
 }
 
-class BatcheditSession {
-
+class BatcheditSession
+{
     private $id;
     private $error;
     private $warnings;
@@ -626,19 +680,20 @@ class BatcheditSession {
     private $edits;
     private $cache;
 
-    private static $persistentWarnings = array(
+    private static $persistentWarnings = [
         'war_nomatches',
         'war_searchlimit'
-    );
+    ];
 
     /**
      *
      */
-    public function __construct($expirationTime) {
+    public function __construct($expirationTime)
+    {
         $this->id = $this->generateId();
-        $this->error = NULL;
-        $this->warnings = array();
-        $this->pages = array();
+        $this->error = null;
+        $this->warnings = [];
+        $this->pages = [];
         $this->matches = 0;
         $this->edits = 0;
         $this->cache = new BatcheditSessionCache($expirationTime);
@@ -647,7 +702,8 @@ class BatcheditSession {
     /**
      *
      */
-    public function setId($id) {
+    public function setId($id)
+    {
         if (!is_string($id) || !BatcheditSessionCache::isValidSessionId($id)) {
             $this->id = $this->generateId();
             return;
@@ -661,62 +717,65 @@ class BatcheditSession {
     /**
      *
      */
-    public function getId() {
+    public function getId()
+    {
         return $this->id;
     }
 
     /**
      *
      */
-    public function load($request, $config) {
+    public function load($request, $config)
+    {
         $this->setId($request->getSessionId());
 
         if (!$this->cache->isValid($this->id)) {
-            return FALSE;
+            return false;
         }
 
         $properties = $this->loadArray('props');
 
         if (!is_array($properties) || !empty(array_diff_assoc($properties, $this->getProperties($request, $config)))) {
-            return FALSE;
+            return false;
         }
 
         $matches = $this->loadArray('matches');
 
         if (!is_array($matches)) {
-            return FALSE;
+            return false;
         }
 
-        list($warnings, $this->matches, $this->pages) = $matches;
+        [$warnings, $this->matches, $this->pages] = $matches;
 
-        $this->warnings = array_filter($warnings, function ($message) {
-            return in_array($message->getId(), self::$persistentWarnings);
-        });
+        $this->warnings = array_filter($warnings, fn($message) => in_array($message->getId(), self::$persistentWarnings));
 
-        return TRUE;
+        return true;
     }
 
     /**
      *
      */
-    public function save($request, $config) {
+    public function save($request, $config)
+    {
         $this->saveArray('props', $this->getProperties($request, $config));
-        $this->saveArray('matches', array($this->warnings, $this->matches, $this->pages));
+        $this->saveArray('matches', [$this->warnings, $this->matches, $this->pages]);
     }
 
     /**
      *
      */
-    public function expire() {
+    public function expire()
+    {
         $this->cache->expire($this->id);
     }
 
     /**
      *
      */
-    public function setError($error) {
+    public function setError($error)
+    {
         $this->error = new BatcheditErrorMessage($error->getArguments());
-        $this->pages = array();
+        $this->pages = [];
         $this->matches = 0;
         $this->edits = 0;
     }
@@ -724,11 +783,11 @@ class BatcheditSession {
     /**
      * Accepts BatcheditException instance or message id followed by optional arguments.
      */
-    public function addWarning($warning) {
+    public function addWarning($warning)
+    {
         if ($warning instanceof BatcheditException) {
             $this->warnings[] = new BatcheditWarningMessage($warning->getArguments());
-        }
-        else {
+        } else {
             $this->warnings[] = new BatcheditWarningMessage(func_get_args());
         }
     }
@@ -736,9 +795,10 @@ class BatcheditSession {
     /**
      *
      */
-    public function getMessages() {
-        if ($this->error != NULL) {
-            return array($this->error);
+    public function getMessages()
+    {
+        if ($this->error != null) {
+            return [$this->error];
         }
 
         return $this->warnings;
@@ -747,7 +807,8 @@ class BatcheditSession {
     /**
      *
      */
-    public function addPage($page) {
+    public function addPage($page)
+    {
         $this->pages[$page->getId()] = $page;
         $this->matches += count($page->getMatches());
     }
@@ -755,65 +816,73 @@ class BatcheditSession {
     /**
      *
      */
-    public function getPages() {
+    public function getPages()
+    {
         return $this->pages;
     }
 
     /**
      *
      */
-    public function getCachedPages() {
+    public function getCachedPages()
+    {
         if (!$this->cache->isValid($this->id)) {
-            return array();
+            return [];
         }
 
         $matches = $this->loadArray('matches');
 
-        return is_array($matches) ? $matches[2] : array();
+        return is_array($matches) ? $matches[2] : [];
     }
 
     /**
      *
      */
-    public function getPageCount() {
+    public function getPageCount()
+    {
         return count($this->pages);
     }
 
     /**
      *
      */
-    public function getMatchCount() {
+    public function getMatchCount()
+    {
         return $this->matches;
     }
 
     /**
      *
      */
-    public function addEdits($edits) {
+    public function addEdits($edits)
+    {
         $this->edits += $edits;
     }
 
     /**
      *
      */
-    public function getEditCount() {
+    public function getEditCount()
+    {
         return $this->edits;
     }
 
     /**
      *
      */
-    private function generateId() {
+    private function generateId()
+    {
         return bin2hex(random_bytes(16));
     }
 
     /**
      *
      */
-    private function getProperties($request, $config) {
+    private function getProperties($request, $config)
+    {
         global $USERINFO;
 
-        $properties = array();
+        $properties = [];
 
         $properties['username'] = $USERINFO['name'] ?? '';
         $properties['usermail'] = $USERINFO['mail'] ?? '';
@@ -830,26 +899,29 @@ class BatcheditSession {
     /**
      *
      */
-    private function saveArray($name, $array) {
+    private function saveArray($name, $array)
+    {
         $this->cache->save($this->id, $name, $array);
     }
 
     /**
      *
      */
-    private function loadArray($name) {
+    private function loadArray($name)
+    {
         return $this->cache->load($this->id, $name);
     }
 }
 
-abstract class BatcheditMarkPolicy {
-
+abstract class BatcheditMarkPolicy
+{
     protected $pages;
 
     /**
      *
      */
-    public function __construct($pages) {
+    public function __construct($pages)
+    {
         $this->pages = $pages;
     }
 
@@ -859,14 +931,15 @@ abstract class BatcheditMarkPolicy {
     abstract public function markMatch($pageId, $offset);
 }
 
-class BatcheditMarkPolicyVerifyBoth extends BatcheditMarkPolicy {
-
+class BatcheditMarkPolicyVerifyBoth extends BatcheditMarkPolicy
+{
     protected $cache;
 
     /**
      *
      */
-    public function __construct($pages, $cache) {
+    public function __construct($pages, $cache)
+    {
         parent::__construct($pages);
 
         $this->cache = $cache;
@@ -875,7 +948,8 @@ class BatcheditMarkPolicyVerifyBoth extends BatcheditMarkPolicy {
     /**
      *
      */
-    public function markMatch($pageId, $offset) {
+    public function markMatch($pageId, $offset)
+    {
         if (!array_key_exists($pageId, $this->pages) || !array_key_exists($pageId, $this->cache)) {
             return;
         }
@@ -895,40 +969,44 @@ class BatcheditMarkPolicyVerifyBoth extends BatcheditMarkPolicy {
     /**
      *
      */
-    protected function compareMatches($match, $cache) {
+    protected function compareMatches($match, $cache)
+    {
         return $match->getOriginalText() === $cache->getOriginalText() &&
                 $match->getReplacedText() === $cache->getReplacedText();
     }
 }
 
-class BatcheditMarkPolicyVerifyMatched extends BatcheditMarkPolicyVerifyBoth {
-
+class BatcheditMarkPolicyVerifyMatched extends BatcheditMarkPolicyVerifyBoth
+{
     /**
      *
      */
-    protected function compareMatches($match, $cache) {
+    protected function compareMatches($match, $cache)
+    {
         return $match->getOriginalText() === $cache->getOriginalText();
     }
 }
 
-class BatcheditMarkPolicyVerifyOffset extends BatcheditMarkPolicy {
-
+class BatcheditMarkPolicyVerifyOffset extends BatcheditMarkPolicy
+{
     /**
      *
      */
-    public function markMatch($pageId, $offset) {
+    public function markMatch($pageId, $offset)
+    {
         if (array_key_exists($pageId, $this->pages)) {
             $this->pages[$pageId]->markMatch($offset);
         }
     }
 }
 
-class BatcheditMarkPolicyVerifyContext extends BatcheditMarkPolicy {
-
+class BatcheditMarkPolicyVerifyContext extends BatcheditMarkPolicy
+{
     /**
      *
      */
-    public function markMatch($pageId, $offset) {
+    public function markMatch($pageId, $offset)
+    {
         if (!array_key_exists($pageId, $this->pages)) {
             return;
         }
@@ -969,8 +1047,8 @@ class BatcheditMarkPolicyVerifyContext extends BatcheditMarkPolicy {
     }
 }
 
-class BatcheditProgress {
-
+class BatcheditProgress
+{
     const UNKNOWN = 0;
     const SEARCH = 1;
     const APPLY = 2;
@@ -986,7 +1064,8 @@ class BatcheditProgress {
     /**
      *
      */
-    public function __construct($sessionId, $operation = self::UNKNOWN, $range = 0) {
+    public function __construct($sessionId, $operation = self::UNKNOWN, $range = 0)
+    {
         $this->fileName = BatcheditSessionCache::getFileName($sessionId, 'progress');
         $this->operation = $operation;
         $this->range = $range;
@@ -1001,10 +1080,11 @@ class BatcheditProgress {
     /**
      *
      */
-    public function update($progressDelta = 1) {
+    public function update($progressDelta = 1)
+    {
         $this->progress += $progressDelta;
 
-        if (microtime(TRUE) > $this->lastSave + self::SAVE_PERIOD) {
+        if (microtime(true) > $this->lastSave + self::SAVE_PERIOD) {
             $this->save();
         }
     }
@@ -1012,24 +1092,26 @@ class BatcheditProgress {
     /**
      *
      */
-    public function get() {
+    public function get()
+    {
         $progress = @filesize($this->fileName);
 
-        if ($progress === FALSE) {
-            return array(self::UNKNOWN, 0);
+        if ($progress === false) {
+            return [self::UNKNOWN, 0];
         }
 
         if ($progress <= self::SCALE) {
-            return array(self::SEARCH, $progress);
+            return [self::SEARCH, $progress];
         }
 
-        return array(self::APPLY, $progress - self::SCALE);
+        return [self::APPLY, $progress - self::SCALE];
     }
 
     /**
      *
      */
-    private function save() {
+    private function save()
+    {
         $progress = max(round(self::SCALE * $this->progress / $this->range), 1);
 
         if ($this->operation == self::APPLY) {
@@ -1038,12 +1120,12 @@ class BatcheditProgress {
 
         @file_put_contents($this->fileName, str_pad('', $progress, '.'));
 
-        $this->lastSave = microtime(TRUE);
+        $this->lastSave = microtime(true);
     }
 }
 
-class BatcheditEngine {
-
+class BatcheditEngine
+{
     const VERIFY_BOTH = 1;
     const VERIFY_MATCHED = 2;
     const VERIFY_OFFSET = 3;
@@ -1062,14 +1144,16 @@ class BatcheditEngine {
     /**
      *
      */
-    public static function cancelOperation($sessionId) {
+    public static function cancelOperation($sessionId)
+    {
         @touch(BatcheditSessionCache::getFileName($sessionId, 'cancel'));
     }
 
     /**
      *
      */
-    public function __construct($session) {
+    public function __construct($session)
+    {
         $this->session = $session;
         $this->startTime = time();
         $this->timeLimit = $this->getTimeLimit();
@@ -1078,14 +1162,21 @@ class BatcheditEngine {
     /**
      *
      */
-    public function findMatches($namespace, $regexp, $replacement, $limit, $contextChars, $contextLines, $applyTemplatePatterns) {
+    public function findMatches($namespace, $regexp, $replacement, $limit, $contextChars, $contextLines, $applyTemplatePatterns)
+    {
         $index = $this->getPageIndex($namespace);
         $progress = new BatcheditProgress($this->session->getId(), BatcheditProgress::SEARCH, count($index));
 
         foreach ($index as $pageId) {
             $page = new BatcheditPage(trim($pageId));
-            $interrupted = $page->findMatches($regexp, $replacement, $limit - $this->session->getMatchCount(),
-                    $contextChars, $contextLines, $applyTemplatePatterns);
+            $interrupted = $page->findMatches(
+                $regexp,
+                $replacement,
+                $limit - $this->session->getMatchCount(),
+                $contextChars,
+                $contextLines,
+                $applyTemplatePatterns
+            );
 
             if (count($page->getMatches()) > 0) {
                 $this->session->addPage($page);
@@ -1117,7 +1208,8 @@ class BatcheditEngine {
     /**
      *
      */
-    public function markRequestedMatches($request, $policy = self::VERIFY_OFFSET) {
+    public function markRequestedMatches($request, $policy = self::VERIFY_OFFSET)
+    {
         switch ($policy) {
             case self::VERIFY_BOTH:
                 $policy = new BatcheditMarkPolicyVerifyBoth($this->session->getPages(), $this->session->getCachedPages());
@@ -1137,10 +1229,10 @@ class BatcheditEngine {
         }
 
         foreach ($request as $matchId) {
-            if (!is_string($matchId) || strpos($matchId, '#') === false) {
+            if (!is_string($matchId) || !str_contains($matchId, '#')) {
                 continue;
             }
-            list($pageId, $offset) = explode('#', $matchId, 2);
+            [$pageId, $offset] = explode('#', $matchId, 2);
 
             $policy->markMatch($pageId, $offset);
         }
@@ -1149,11 +1241,13 @@ class BatcheditEngine {
     /**
      *
      */
-    public function applyMatches($summary, $minorEdit) {
-        $progress = new BatcheditProgress($this->session->getId(), BatcheditProgress::APPLY,
-                array_reduce($this->session->getPages(), function ($marks, $page) {
-                    return $marks + ($page->hasMarkedMatches() && $page->hasUnappliedMatches() ? 1 : 0);
-                }, 0));
+    public function applyMatches($summary, $minorEdit)
+    {
+        $progress = new BatcheditProgress(
+            $this->session->getId(),
+            BatcheditProgress::APPLY,
+            array_reduce($this->session->getPages(), fn($marks, $page) => $marks + ($page->hasMarkedMatches() && $page->hasUnappliedMatches() ? 1 : 0), 0)
+        );
 
         foreach ($this->session->getPages() as $page) {
             if (!$page->hasMarkedMatches() || !$page->hasUnappliedMatches()) {
@@ -1162,8 +1256,7 @@ class BatcheditEngine {
 
             try {
                 $this->session->addEdits($page->applyMatches($summary, $minorEdit));
-            }
-            catch (BatcheditPageApplyException $error) {
+            } catch (BatcheditPageApplyException $error) {
                 $this->session->addWarning($error);
             }
 
@@ -1184,14 +1277,15 @@ class BatcheditEngine {
     /**
      *
      */
-    private function getPageIndex($namespace) {
+    private function getPageIndex($namespace)
+    {
         global $conf;
 
         if (!@file_exists($conf['indexdir'] . '/page.idx')) {
             throw new BatcheditException('err_idxaccess');
         }
 
-        $indexer = new \dokuwiki\Search\Indexer();
+        $indexer = new Indexer();
         $index = $indexer->getAllPages(true);
 
         if (count($index) == 0) {
@@ -1199,8 +1293,8 @@ class BatcheditEngine {
         }
 
         if ($namespace != '') {
-            $positiveFilter = array();
-            $negativeFilter = array();
+            $positiveFilter = [];
+            $negativeFilter = [];
 
             foreach (explode(',', $namespace) as $ns) {
                 $negative = false;
@@ -1212,24 +1306,22 @@ class BatcheditEngine {
 
                 if ($ns == ':') {
                     $ns = "[^:]+$";
-                }
-                else {
+                } else {
                     $ns = preg_quote($ns, "\033");
                 }
 
                 if ($negative) {
                     $negativeFilter[] = $ns;
-                }
-                else {
+                } else {
                     $positiveFilter[] = $ns;
                 }
             }
 
-            if (!empty($positiveFilter)) {
+            if ($positiveFilter !== []) {
                 $positiveFilter = "\033^(?:" . implode('|', $positiveFilter) . ")\033";
             }
 
-            if (!empty($negativeFilter)) {
+            if ($negativeFilter !== []) {
                 $negativeFilter = "\033^(?:" . implode('|', $negativeFilter) . ")\033";
             }
 
@@ -1241,7 +1333,7 @@ class BatcheditEngine {
                 }
 
                 if ($matched && !empty($negativeFilter)) {
-                    $matched = preg_match($negativeFilter, $pageId) === 0;
+                    return preg_match($negativeFilter, $pageId) === 0;
                 }
 
                 return $matched;
@@ -1258,7 +1350,8 @@ class BatcheditEngine {
     /**
      *
      */
-    private function getTimeLimit() {
+    private function getTimeLimit()
+    {
         $timeLimit = (int)ini_get('max_execution_time');
         if ($timeLimit <= 0) {
             return 0;
@@ -1271,7 +1364,8 @@ class BatcheditEngine {
     /**
      *
      */
-    private function isOperationTimedOut() {
+    private function isOperationTimedOut()
+    {
         if ($this->timeLimit <= 0) {
             return false;
         }
@@ -1285,7 +1379,8 @@ class BatcheditEngine {
     /**
      *
      */
-    private function isOperationCancelled() {
+    private function isOperationCancelled()
+    {
         return file_exists(BatcheditSessionCache::getFileName($this->session->getId(), 'cancel'));
     }
 }
